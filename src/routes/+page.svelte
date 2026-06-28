@@ -1,0 +1,455 @@
+<script lang="ts">
+	import {
+		DEFAULT_BRAILLE_OPTIONS,
+		createUploadedIconAsset,
+		generateBraille,
+		type BrailleOptions,
+		type BrailleResult,
+		type IconAsset,
+		type IconSource
+	} from '$lib/braille/generator';
+	import { CATALOG_LABELS, filterAssets, getCatalogAssets, type CatalogTab } from '$lib/icons';
+
+	const tabs: IconSource[] = ['simple-icons', 'lucide', 'mdi', 'upload'];
+	const catalogTabs: CatalogTab[] = ['simple-icons', 'lucide', 'mdi'];
+
+	let activeTab = $state<IconSource>('simple-icons');
+	let query = $state('');
+	let selectedAsset = $state<IconAsset | null>(null);
+	let uploadedAsset = $state<IconAsset | null>(null);
+	let visibleLimit = $state(80);
+	let options = $state<BrailleOptions>({ ...DEFAULT_BRAILLE_OPTIONS });
+	let result = $state<BrailleResult | null>(null);
+	let error = $state('');
+	let busy = $state(false);
+	let copyState = $state('');
+
+	const catalogs = Object.fromEntries(
+		catalogTabs.map((source) => [source, getCatalogAssets(source)])
+	) as Record<CatalogTab, IconAsset[]>;
+
+	let currentAssets = $derived(
+		activeTab === 'upload' ? (uploadedAsset ? [uploadedAsset] : []) : catalogs[activeTab]
+	);
+	let matchedAssets = $derived(filterAssets(currentAssets, query));
+	let visibleAssets = $derived(matchedAssets.slice(0, visibleLimit));
+	let activeAsset = $derived(selectedAsset ?? visibleAssets[0] ?? null);
+
+	$effect(() => {
+		const next = activeAsset;
+		if (!next) {
+			result = null;
+			return;
+		}
+
+		let cancelled = false;
+		busy = true;
+		error = '';
+
+		generateBraille(next, options)
+			.then((nextResult) => {
+				if (!cancelled) result = nextResult;
+			})
+			.catch((cause: unknown) => {
+				if (!cancelled) {
+					error = cause instanceof Error ? cause.message : 'Could not generate Braille output.';
+					result = null;
+				}
+			})
+			.finally(() => {
+				if (!cancelled) busy = false;
+			});
+
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	function setTab(tab: IconSource) {
+		activeTab = tab;
+		query = '';
+		visibleLimit = 80;
+		selectedAsset = tab === 'upload' ? uploadedAsset : null;
+	}
+
+	function selectAsset(asset: IconAsset) {
+		selectedAsset = asset;
+	}
+
+	function updateNumberOption(key: 'columns' | 'rows' | 'threshold' | 'padding', value: string) {
+		const parsed = Number(value);
+		const limits = {
+			columns: [8, 96],
+			rows: [4, 48],
+			threshold: [0, 255],
+			padding: [0, 48]
+		} as const;
+		const [min, max] = limits[key];
+		options = {
+			...options,
+			[key]: Math.min(max, Math.max(min, Number.isFinite(parsed) ? parsed : min))
+		};
+	}
+
+	function onUpload(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		if (!file) return;
+
+		uploadedAsset = createUploadedIconAsset(file);
+		activeTab = 'upload';
+		selectedAsset = uploadedAsset;
+	}
+
+	async function copyText(value: string, label: string) {
+		await navigator.clipboard.writeText(value);
+		copyState = `${label} copied`;
+		setTimeout(() => {
+			copyState = '';
+		}, 1500);
+	}
+
+	function downloadText() {
+		if (!result) return;
+
+		const blob = new Blob([result.text], { type: 'text/plain;charset=utf-8' });
+		const url = URL.createObjectURL(blob);
+		const link = document.createElement('a');
+		link.href = url;
+		link.download = `${result.source.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'braille'}.txt`;
+		link.click();
+		URL.revokeObjectURL(url);
+	}
+
+	function asTemplateString() {
+		return `const ${toIdentifier(result?.source.name ?? 'braille')} = ${JSON.stringify(result?.text ?? '')};`;
+	}
+
+	function asJson() {
+		if (!result) return '{}';
+
+		return JSON.stringify(
+			{
+				text: result.text,
+				source: {
+					id: result.source.id,
+					source: result.source.source,
+					name: result.source.name,
+					licenseLabel: result.source.licenseLabel
+				},
+				options: result.options,
+				size: {
+					widthPx: result.widthPx,
+					heightPx: result.heightPx,
+					columns: result.columns,
+					rows: result.rows
+				}
+			},
+			null,
+			2
+		);
+	}
+
+	function toIdentifier(value: string) {
+		const cleaned = value.replace(/[^a-zA-Z0-9]+(.)/g, (_, char: string) => char.toUpperCase());
+		return `${cleaned.charAt(0).toLowerCase()}${cleaned.slice(1)}` || 'braille';
+	}
+</script>
+
+<svelte:head>
+	<title>Braille Icon Generator</title>
+	<meta
+		name="description"
+		content="Generate Unicode Braille art from open-source icons and uploaded images."
+	/>
+</svelte:head>
+
+<main class="min-h-screen bg-[#f4f1ea] text-[#131313]">
+	<section class="border-b border-stone-300 bg-[#fbfaf6]">
+		<div class="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-4 px-4 py-5 sm:px-6">
+			<div>
+				<p class="text-xs font-semibold uppercase tracking-[0.18em] text-teal-700">
+					Unicode workbench
+				</p>
+				<h1 class="text-3xl font-semibold tracking-normal text-stone-950">
+					Braille Icon Generator
+				</h1>
+			</div>
+			<div class="grid grid-cols-3 gap-3 text-sm">
+				<div>
+					<p class="font-mono text-lg font-semibold">{result?.columns ?? options.columns}</p>
+					<p class="text-stone-600">columns</p>
+				</div>
+				<div>
+					<p class="font-mono text-lg font-semibold">{result?.rows ?? options.rows}</p>
+					<p class="text-stone-600">rows</p>
+				</div>
+				<div>
+					<p class="font-mono text-lg font-semibold">{currentAssets.length}</p>
+					<p class="text-stone-600">assets</p>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section
+		class="mx-auto grid max-w-7xl gap-4 px-4 py-4 sm:px-6 lg:grid-cols-[360px_minmax(0,1fr)_320px]"
+	>
+		<aside class="min-h-[620px] border border-stone-300 bg-white">
+			<div class="border-b border-stone-300 p-3">
+				<div class="grid grid-cols-4 gap-1 rounded border border-stone-300 bg-stone-100 p-1">
+					{#each tabs as tab (tab)}
+						<button
+							type="button"
+							class="h-9 rounded-sm px-2 text-xs font-semibold {activeTab === tab
+								? 'bg-teal-700 text-white'
+								: 'text-stone-700 hover:bg-white'}"
+							onclick={() => setTab(tab)}
+						>
+							{CATALOG_LABELS[tab]}
+						</button>
+					{/each}
+				</div>
+			</div>
+
+			<div class="space-y-3 p-3">
+				{#if activeTab === 'upload'}
+					<label class="block">
+						<span class="mb-2 block text-sm font-semibold text-stone-700">Image file</span>
+						<input
+							class="block w-full cursor-pointer border border-stone-300 bg-white text-sm file:mr-3 file:border-0 file:bg-stone-900 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
+							type="file"
+							accept="image/svg+xml,image/png,image/jpeg,image/webp"
+							onchange={onUpload}
+						/>
+					</label>
+				{:else}
+					<label class="block">
+						<span
+							class="mb-2 flex items-center justify-between gap-3 text-sm font-semibold text-stone-700"
+						>
+							Search
+							<span class="font-mono text-xs font-normal text-stone-500">
+								{visibleAssets.length}/{matchedAssets.length}
+							</span>
+						</span>
+						<input
+							class="h-10 w-full border border-stone-300 bg-white px-3"
+							placeholder="name or id"
+							bind:value={query}
+							oninput={() => (visibleLimit = 80)}
+						/>
+					</label>
+				{/if}
+
+				<div class="h-[500px] overflow-auto border border-stone-300">
+					{#if visibleAssets.length === 0}
+						<p class="p-4 text-sm text-stone-600">No assets available.</p>
+					{:else}
+						{#each visibleAssets as asset (asset.id)}
+							<button
+								type="button"
+								class="grid w-full grid-cols-[44px_minmax(0,1fr)] gap-3 border-b border-stone-200 p-2 text-left hover:bg-teal-50 {activeAsset?.id ===
+								asset.id
+									? 'bg-teal-100'
+									: 'bg-white'}"
+								onclick={() => selectAsset(asset)}
+							>
+								<span
+									class="flex aspect-square items-center justify-center border border-stone-300 bg-white"
+								>
+									{#if asset.svg}
+										<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+										{@html asset.svg}
+									{:else}
+										<span class="text-xs font-semibold uppercase text-stone-500">img</span>
+									{/if}
+								</span>
+								<span class="min-w-0">
+									<span class="block truncate text-sm font-semibold">{asset.name}</span>
+									<span class="block truncate font-mono text-xs text-stone-500">{asset.id}</span>
+								</span>
+							</button>
+						{/each}
+						{#if visibleAssets.length < matchedAssets.length}
+							<div class="p-3">
+								<button
+									type="button"
+									class="h-10 w-full border border-stone-300 bg-white px-3 text-sm font-semibold hover:bg-stone-100"
+									onclick={() => (visibleLimit += 80)}
+								>
+									Show more ({matchedAssets.length - visibleAssets.length})
+								</button>
+							</div>
+						{/if}
+					{/if}
+				</div>
+			</div>
+		</aside>
+
+		<section class="min-h-[620px] border border-stone-300 bg-[#101413] text-[#e8fff8]">
+			<div
+				class="flex flex-wrap items-center justify-between gap-3 border-b border-teal-900 px-4 py-3"
+			>
+				<div class="min-w-0">
+					<p class="truncate text-sm font-semibold text-teal-200">
+						{activeAsset?.name ?? 'No source'}
+					</p>
+					<p class="truncate font-mono text-xs text-teal-500">
+						{activeAsset?.id ?? 'select or upload an asset'}
+					</p>
+				</div>
+				{#if busy}
+					<span class="font-mono text-xs text-teal-300">rendering</span>
+				{/if}
+			</div>
+
+			{#if error}
+				<div class="p-4 text-sm text-red-200">{error}</div>
+			{:else}
+				<pre
+					class="h-[560px] overflow-auto p-4 font-mono text-[12px] leading-[1.05] text-[#d7fff3]"
+					data-testid="braille-output">{result?.text ?? ''}</pre>
+			{/if}
+		</section>
+
+		<aside class="space-y-4">
+			<section class="border border-stone-300 bg-white p-4">
+				<h2 class="mb-3 text-sm font-semibold uppercase tracking-[0.14em] text-stone-600">
+					Controls
+				</h2>
+				<div class="space-y-4">
+					<label class="block">
+						<span class="mb-1 flex justify-between text-sm font-semibold">
+							Columns <span class="font-mono">{options.columns}</span>
+						</span>
+						<input
+							class="w-full accent-teal-700"
+							type="range"
+							min="8"
+							max="96"
+							value={options.columns}
+							oninput={(event) => updateNumberOption('columns', event.currentTarget.value)}
+						/>
+					</label>
+					<label class="block">
+						<span class="mb-1 flex justify-between text-sm font-semibold">
+							Rows <span class="font-mono">{options.rows}</span>
+						</span>
+						<input
+							class="w-full accent-teal-700"
+							type="range"
+							min="4"
+							max="48"
+							value={options.rows}
+							oninput={(event) => updateNumberOption('rows', event.currentTarget.value)}
+						/>
+					</label>
+					<label class="block">
+						<span class="mb-1 flex justify-between text-sm font-semibold">
+							Threshold <span class="font-mono">{options.threshold}</span>
+						</span>
+						<input
+							class="w-full accent-teal-700"
+							type="range"
+							min="0"
+							max="255"
+							value={options.threshold}
+							oninput={(event) => updateNumberOption('threshold', event.currentTarget.value)}
+						/>
+					</label>
+					<label class="block">
+						<span class="mb-1 flex justify-between text-sm font-semibold">
+							Padding <span class="font-mono">{options.padding}</span>
+						</span>
+						<input
+							class="w-full accent-teal-700"
+							type="range"
+							min="0"
+							max="48"
+							value={options.padding}
+							oninput={(event) => updateNumberOption('padding', event.currentTarget.value)}
+						/>
+					</label>
+					<label class="block text-sm font-semibold">
+						<span class="mb-2 block">Fit</span>
+						<select
+							class="h-10 w-full border border-stone-300 bg-white px-3"
+							value={options.fit}
+							onchange={(event) =>
+								(options = {
+									...options,
+									fit: event.currentTarget.value as BrailleOptions['fit']
+								})}
+						>
+							<option value="contain">Contain</option>
+							<option value="cover">Cover</option>
+						</select>
+					</label>
+					<label class="flex items-center justify-between gap-3 text-sm font-semibold">
+						<span>Invert</span>
+						<input
+							type="checkbox"
+							class="h-5 w-5 accent-teal-700"
+							checked={options.invert}
+							onchange={(event) => (options = { ...options, invert: event.currentTarget.checked })}
+						/>
+					</label>
+					<label class="flex items-center justify-between gap-3 text-sm font-semibold">
+						<span>Trim whitespace</span>
+						<input
+							type="checkbox"
+							class="h-5 w-5 accent-teal-700"
+							checked={options.trimWhitespace}
+							onchange={(event) =>
+								(options = { ...options, trimWhitespace: event.currentTarget.checked })}
+						/>
+					</label>
+				</div>
+			</section>
+
+			<section class="border border-stone-300 bg-white p-4">
+				<h2 class="mb-3 text-sm font-semibold uppercase tracking-[0.14em] text-stone-600">
+					Export
+				</h2>
+				<div class="grid gap-2">
+					<button
+						type="button"
+						class="h-10 bg-stone-900 px-3 text-sm font-semibold text-white disabled:opacity-40"
+						disabled={!result}
+						onclick={() => result && copyText(result.text, 'Text')}
+					>
+						Copy text
+					</button>
+					<button
+						type="button"
+						class="h-10 border border-stone-300 px-3 text-sm font-semibold disabled:opacity-40"
+						disabled={!result}
+						onclick={downloadText}
+					>
+						Download .txt
+					</button>
+					<button
+						type="button"
+						class="h-10 border border-stone-300 px-3 text-sm font-semibold disabled:opacity-40"
+						disabled={!result}
+						onclick={() => copyText(asTemplateString(), 'Template')}
+					>
+						Copy TS string
+					</button>
+					<button
+						type="button"
+						class="h-10 border border-stone-300 px-3 text-sm font-semibold disabled:opacity-40"
+						disabled={!result}
+						onclick={() => copyText(asJson(), 'JSON')}
+					>
+						Copy JSON
+					</button>
+				</div>
+				{#if copyState}
+					<p class="mt-3 text-sm font-semibold text-teal-700">{copyState}</p>
+				{/if}
+			</section>
+		</aside>
+	</section>
+</main>

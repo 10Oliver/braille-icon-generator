@@ -1,0 +1,42 @@
+import { expect, test } from '@playwright/test';
+
+test('searches, generates, changes options and downloads text', async ({ page }) => {
+	await page.goto('/');
+
+	await page.getByPlaceholder('name or id').fill('svelte');
+	await page
+		.getByRole('button', { name: /svelte/i })
+		.first()
+		.click();
+	await expect(page.getByTestId('braille-output')).not.toBeEmpty();
+
+	await page.getByText('Lucide').click();
+	await page.getByPlaceholder('name or id').fill('terminal');
+	await page
+		.getByRole('button', { name: /terminal/i })
+		.first()
+		.click();
+	await page.getByText('Trim whitespace').click();
+	await expect(page.getByTestId('braille-output')).not.toBeEmpty();
+
+	const download = page.waitForEvent('download');
+	await page.getByRole('button', { name: 'Download .txt' }).click();
+	await expect(await download).toBeTruthy();
+});
+
+test('uploads an SVG client-side', async ({ page }) => {
+	await page.goto('/');
+	await expect(page.getByTestId('braille-output')).not.toBeEmpty();
+	await page.getByRole('button', { name: 'Upload' }).click();
+	await expect(page.locator('input[type="file"]')).toBeVisible();
+	await page.locator('input[type="file"]').setInputFiles({
+		name: 'square.svg',
+		mimeType: 'image/svg+xml',
+		buffer: Buffer.from(
+			'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="black"/></svg>'
+		)
+	});
+
+	await expect(page.getByText('upload:square.svg').first()).toBeVisible();
+	await expect(page.getByTestId('braille-output')).not.toBeEmpty();
+});

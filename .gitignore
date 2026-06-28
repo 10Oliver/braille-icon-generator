@@ -1,0 +1,14 @@
+node_modules
+.svelte-kit
+build
+.vite
+dist
+coverage
+playwright-report
+test-results
+.agents
+.codex
+BRAILLE_GENERATOR_PLAN.md
+.env
+.env.*
+!.env.example
