@@ -208,15 +208,15 @@
 
 	<section class="border-b border-stone-300 bg-[#fbfaf6]">
 		<div class="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-4 px-4 py-5 sm:px-6">
-			<div>
+			<div class="min-w-0">
 				<p class="text-xs font-semibold uppercase tracking-[0.18em] text-teal-700">
 					Unicode workbench
 				</p>
-				<h1 class="text-3xl font-semibold tracking-normal text-stone-950">
+				<h1 class="text-2xl font-semibold tracking-normal text-stone-950 sm:text-3xl">
 					Braille Icon Generator
 				</h1>
 			</div>
-			<div class="grid grid-cols-3 gap-3 text-sm">
+			<div class="grid shrink-0 grid-cols-3 gap-2 text-xs sm:gap-3 sm:text-sm">
 				<div>
 					<p class="font-mono text-lg font-semibold">{result?.columns ?? options.columns}</p>
 					<p class="text-stone-600">columns</p>
@@ -236,13 +236,13 @@
 	<section
 		class="mx-auto grid max-w-7xl gap-4 px-4 py-4 sm:px-6 lg:grid-cols-[360px_minmax(0,1fr)_320px]"
 	>
-		<aside class="min-h-[620px] border border-stone-300 bg-white">
+		<aside class="min-w-0 border border-stone-300 bg-white lg:min-h-[620px]">
 			<div class="border-b border-stone-300 p-3">
-				<div class="grid grid-cols-4 gap-1 rounded border border-stone-300 bg-stone-100 p-1">
+				<div class="grid grid-cols-2 gap-1 rounded border border-stone-300 bg-stone-100 p-1 sm:grid-cols-[1.25fr_1fr_1fr_1fr]">
 					{#each tabs as tab (tab)}
 						<button
 							type="button"
-							class="h-9 rounded-sm px-2 text-xs font-semibold {activeTab === tab
+							class="h-9 whitespace-nowrap rounded-sm px-1 text-[11px] font-semibold {activeTab === tab
 								? 'bg-teal-700 text-white'
 								: 'text-stone-700 hover:bg-white'}"
 							onclick={() => setTab(tab)}
@@ -283,7 +283,7 @@
 					</label>
 				{/if}
 
-				<div class="h-[500px] overflow-auto border border-stone-300">
+				<div class="h-[360px] overflow-auto border border-stone-300 sm:h-[500px]">
 					{#if visibleAssets.length === 0}
 						<p class="p-4 text-sm text-stone-600">No assets available.</p>
 					{:else}
@@ -328,7 +328,7 @@
 			</div>
 		</aside>
 
-		<section class="min-h-[620px] border border-stone-300 bg-[#101413] text-[#e8fff8]">
+		<section class="min-w-0 border border-stone-300 bg-[#101413] text-[#e8fff8] lg:min-h-[620px]">
 			<div
 				class="flex flex-wrap items-center justify-between gap-3 border-b border-teal-900 px-4 py-3"
 			>
@@ -346,7 +346,7 @@
 			</div>
 
 			<pre
-				class="h-[560px] overflow-auto p-4 font-mono text-[12px] leading-[1.05] text-[#d7fff3]"
+				class="h-[360px] overflow-auto p-3 font-mono text-[12px] leading-[1.05] text-[#d7fff3] sm:h-[500px] sm:p-4 lg:h-[560px]"
 				data-testid="braille-output">{result?.text ?? ''}</pre>
 		</section>
 
