@@ -40,3 +40,15 @@ test('uploads an SVG client-side', async ({ page }) => {
 	await expect(page.getByText('upload:square.svg').first()).toBeVisible();
 	await expect(page.getByTestId('braille-output')).not.toBeEmpty();
 });
+
+test('confirms copied exports with a toast', async ({ page, context }) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write'], {
+		origin: 'http://127.0.0.1:4173'
+	});
+	await page.goto('/');
+	await expect(page.getByTestId('braille-output')).not.toBeEmpty();
+
+	await page.getByRole('button', { name: 'Copy text' }).click();
+	await expect(page.getByTestId('toast')).toContainText('Text copied');
+	await expect(page.getByRole('status')).toContainText('Text copied');
+});

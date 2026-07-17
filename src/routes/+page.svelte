@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
 	import {
 		DEFAULT_BRAILLE_OPTIONS,
 		createUploadedIconAsset,
@@ -20,9 +21,10 @@
 	let visibleLimit = $state(80);
 	let options = $state<BrailleOptions>({ ...DEFAULT_BRAILLE_OPTIONS });
 	let result = $state<BrailleResult | null>(null);
-	let error = $state('');
 	let busy = $state(false);
-	let copyState = $state('');
+	type Toast = { message: string; type: 'success' | 'error' };
+	let toast = $state<Toast | null>(null);
+	let toastTimeout: ReturnType<typeof setTimeout> | undefined;
 
 	const catalogs = Object.fromEntries(
 		catalogTabs.map((source) => [source, getCatalogAssets(source)])
@@ -44,15 +46,16 @@
 
 		let cancelled = false;
 		busy = true;
-		error = '';
-
 		generateBraille(next, options)
 			.then((nextResult) => {
 				if (!cancelled) result = nextResult;
 			})
 			.catch((cause: unknown) => {
 				if (!cancelled) {
-					error = cause instanceof Error ? cause.message : 'Could not generate Braille output.';
+					showToast(
+						cause instanceof Error ? cause.message : 'Could not generate Braille output.',
+						'error'
+					);
 					result = null;
 				}
 			})
@@ -101,12 +104,21 @@
 		selectedAsset = uploadedAsset;
 	}
 
+	function showToast(message: string, type: Toast['type']) {
+		toast = { message, type };
+		if (toastTimeout) clearTimeout(toastTimeout);
+		toastTimeout = setTimeout(() => {
+			toast = null;
+		}, 4000);
+	}
+
 	async function copyText(value: string, label: string) {
-		await navigator.clipboard.writeText(value);
-		copyState = `${label} copied`;
-		setTimeout(() => {
-			copyState = '';
-		}, 1500);
+		try {
+			await navigator.clipboard.writeText(value);
+			showToast(`${label} copied`, 'success');
+		} catch {
+			showToast(`Could not copy ${label.toLowerCase()}.`, 'error');
+		}
 	}
 
 	function downloadText() {
@@ -119,6 +131,7 @@
 		link.download = `${result.source.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'braille'}.txt`;
 		link.click();
 		URL.revokeObjectURL(url);
+		showToast('Text file downloaded', 'success');
 	}
 
 	function asTemplateString() {
@@ -154,6 +167,10 @@
 		const cleaned = value.replace(/[^a-zA-Z0-9]+(.)/g, (_, char: string) => char.toUpperCase());
 		return `${cleaned.charAt(0).toLowerCase()}${cleaned.slice(1)}` || 'braille';
 	}
+
+	onDestroy(() => {
+		if (toastTimeout) clearTimeout(toastTimeout);
+	});
 </script>
 
 <svelte:head>
@@ -165,6 +182,30 @@
 </svelte:head>
 
 <main class="min-h-screen bg-[#f4f1ea] text-[#131313]">
+	{#if toast}
+		<div class="pointer-events-none fixed inset-x-4 top-4 z-50 flex justify-end sm:inset-x-6">
+			<div
+				class={`pointer-events-auto flex max-w-sm items-start gap-3 border px-4 py-3 shadow-lg ${
+					toast.type === 'error'
+						? 'border-red-300 bg-red-950 text-red-100'
+						: 'border-teal-200 bg-teal-950 text-teal-50'
+				}`}
+				data-testid="toast"
+				role={toast.type === 'error' ? 'alert' : 'status'}
+			>
+				<p class="flex-1 text-sm font-medium">{toast.message}</p>
+				<button
+					type="button"
+					class="-mr-1 -mt-1 px-1 text-lg leading-none opacity-80 hover:opacity-100"
+					aria-label="Dismiss notification"
+					onclick={() => (toast = null)}
+				>
+					×
+				</button>
+			</div>
+		</div>
+	{/if}
+
 	<section class="border-b border-stone-300 bg-[#fbfaf6]">
 		<div class="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-4 px-4 py-5 sm:px-6">
 			<div>
@@ -304,13 +345,9 @@
 				{/if}
 			</div>
 
-			{#if error}
-				<div class="p-4 text-sm text-red-200">{error}</div>
-			{:else}
-				<pre
-					class="h-[560px] overflow-auto p-4 font-mono text-[12px] leading-[1.05] text-[#d7fff3]"
-					data-testid="braille-output">{result?.text ?? ''}</pre>
-			{/if}
+			<pre
+				class="h-[560px] overflow-auto p-4 font-mono text-[12px] leading-[1.05] text-[#d7fff3]"
+				data-testid="braille-output">{result?.text ?? ''}</pre>
 		</section>
 
 		<aside class="space-y-4">
@@ -446,9 +483,6 @@
 						Copy JSON
 					</button>
 				</div>
-				{#if copyState}
-					<p class="mt-3 text-sm font-semibold text-teal-700">{copyState}</p>
-				{/if}
 			</section>
 		</aside>
 	</section>
