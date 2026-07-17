@@ -30,6 +30,7 @@
 	"devDependencies": {
 		"@playwright/test": "^1.53.1",
 		"@sveltejs/adapter-auto": "^4.0.0",
+		"@sveltejs/adapter-node": "^5.5.7",
 		"@testing-library/svelte": "^5.2.8",
 		"@types/node": "^22.15.30",
 		"eslint": "^9.29.0",
