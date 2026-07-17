@@ -1,5 +1,19 @@
 import { expect, test } from '@playwright/test';
 
+test('switches between light and dark mode and remembers the selection', async ({ page }) => {
+	await page.goto('/');
+	await page.evaluate(() => localStorage.setItem('theme', 'light'));
+	await page.reload();
+	await expect(page.getByTestId('braille-output')).not.toBeEmpty();
+
+	await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+	await expect(page.getByRole('button', { name: 'Switch to light mode' })).toBeVisible();
+
+	await page.reload();
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
 test('searches, generates, changes options and downloads text', async ({ page }) => {
 	await page.goto('/');
 

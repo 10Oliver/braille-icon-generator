@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import {
 		DEFAULT_BRAILLE_OPTIONS,
 		createUploadedIconAsset,
@@ -25,6 +25,8 @@
 	type Toast = { message: string; type: 'success' | 'error' };
 	let toast = $state<Toast | null>(null);
 	let toastTimeout: ReturnType<typeof setTimeout> | undefined;
+	let theme = $state<'light' | 'dark'>('light');
+	let themeWasSelected = false;
 
 	const catalogs = Object.fromEntries(
 		catalogTabs.map((source) => [source, getCatalogAssets(source)])
@@ -73,6 +75,17 @@
 		query = '';
 		visibleLimit = 80;
 		selectedAsset = tab === 'upload' ? uploadedAsset : null;
+	}
+
+	function applyTheme(nextTheme: 'light' | 'dark') {
+		theme = nextTheme;
+		document.documentElement.dataset.theme = nextTheme;
+		localStorage.setItem('theme', nextTheme);
+	}
+
+	function toggleTheme() {
+		themeWasSelected = true;
+		applyTheme(theme === 'dark' ? 'light' : 'dark');
 	}
 
 	function selectAsset(asset: IconAsset) {
@@ -171,6 +184,16 @@
 	onDestroy(() => {
 		if (toastTimeout) clearTimeout(toastTimeout);
 	});
+
+	onMount(() => {
+		if (themeWasSelected) return;
+
+		const savedTheme = localStorage.getItem('theme');
+		const preferredTheme = window.matchMedia('(prefers-color-scheme: dark)').matches
+			? 'dark'
+			: 'light';
+		applyTheme(savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : preferredTheme);
+	});
 </script>
 
 <svelte:head>
@@ -181,7 +204,7 @@
 	/>
 </svelte:head>
 
-<main class="min-h-screen bg-[#f4f1ea] text-[#131313]">
+<main class="min-h-screen bg-[#f4f1ea] text-[#131313] dark:bg-stone-950 dark:text-stone-100">
 	{#if toast}
 		<div class="pointer-events-none fixed inset-x-4 top-4 z-50 flex justify-end sm:inset-x-6">
 			<div
@@ -206,29 +229,72 @@
 		</div>
 	{/if}
 
-	<section class="border-b border-stone-300 bg-[#fbfaf6]">
-		<div class="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-4 px-4 py-5 sm:px-6">
+	<section class="border-b border-stone-300 bg-[#fbfaf6] dark:border-stone-700 dark:bg-stone-900">
+		<div
+			class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-5 sm:px-6"
+		>
 			<div class="min-w-0">
-				<p class="text-xs font-semibold uppercase tracking-[0.18em] text-teal-700">
+				<p
+					class="text-xs font-semibold uppercase tracking-[0.18em] text-teal-700 dark:text-teal-400"
+				>
 					Unicode workbench
 				</p>
-				<h1 class="text-2xl font-semibold tracking-normal text-stone-950 sm:text-3xl">
+				<h1
+					class="text-2xl font-semibold tracking-normal text-stone-950 dark:text-stone-50 sm:text-3xl"
+				>
 					Braille Icon Generator
 				</h1>
 			</div>
-			<div class="grid shrink-0 grid-cols-3 gap-2 text-xs sm:gap-3 sm:text-sm">
-				<div>
-					<p class="font-mono text-lg font-semibold">{result?.columns ?? options.columns}</p>
-					<p class="text-stone-600">columns</p>
+			<div class="flex shrink-0 items-center gap-4">
+				<div class="grid grid-cols-3 gap-2 text-xs sm:gap-3 sm:text-sm">
+					<div>
+						<p class="font-mono text-lg font-semibold">{result?.columns ?? options.columns}</p>
+						<p class="text-stone-600 dark:text-stone-400">columns</p>
+					</div>
+					<div>
+						<p class="font-mono text-lg font-semibold">{result?.rows ?? options.rows}</p>
+						<p class="text-stone-600 dark:text-stone-400">rows</p>
+					</div>
+					<div>
+						<p class="font-mono text-lg font-semibold">{currentAssets.length}</p>
+						<p class="text-stone-600 dark:text-stone-400">assets</p>
+					</div>
 				</div>
-				<div>
-					<p class="font-mono text-lg font-semibold">{result?.rows ?? options.rows}</p>
-					<p class="text-stone-600">rows</p>
-				</div>
-				<div>
-					<p class="font-mono text-lg font-semibold">{currentAssets.length}</p>
-					<p class="text-stone-600">assets</p>
-				</div>
+				<button
+					type="button"
+					class="inline-flex h-10 w-10 items-center justify-center border border-stone-300 text-stone-700 hover:bg-stone-100 dark:border-stone-600 dark:text-stone-200 dark:hover:bg-stone-800"
+					aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+					aria-pressed={theme === 'dark'}
+					title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+					onclick={toggleTheme}
+				>
+					{#if theme === 'dark'}
+						<svg
+							class="h-5 w-5"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.8"
+							aria-hidden="true"
+						>
+							<circle cx="12" cy="12" r="4" />
+							<path
+								d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"
+							/>
+						</svg>
+					{:else}
+						<svg
+							class="h-5 w-5"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.8"
+							aria-hidden="true"
+						>
+							<path d="M20.7 15.3A8 8 0 0 1 8.7 3.3 8 8 0 1 0 20.7 15.3Z" />
+						</svg>
+					{/if}
+				</button>
 			</div>
 		</div>
 	</section>
@@ -236,15 +302,20 @@
 	<section
 		class="mx-auto grid max-w-7xl gap-4 px-4 py-4 sm:px-6 md:grid-cols-[minmax(280px,360px)_minmax(0,1fr)] xl:grid-cols-[minmax(280px,320px)_minmax(400px,1fr)_minmax(260px,300px)]"
 	>
-		<aside class="min-w-0 border border-stone-300 bg-white lg:min-h-[620px]">
-			<div class="border-b border-stone-300 p-3">
-				<div class="grid grid-cols-2 gap-1 rounded border border-stone-300 bg-stone-100 p-1 sm:grid-cols-[1.25fr_1fr_1fr_1fr]">
+		<aside
+			class="min-w-0 border border-stone-300 bg-white dark:border-stone-700 dark:bg-stone-900 lg:min-h-[620px]"
+		>
+			<div class="border-b border-stone-300 p-3 dark:border-stone-700">
+				<div
+					class="grid grid-cols-2 gap-1 rounded border border-stone-300 bg-stone-100 p-1 dark:border-stone-700 dark:bg-stone-800 sm:grid-cols-[1.25fr_1fr_1fr_1fr]"
+				>
 					{#each tabs as tab (tab)}
 						<button
 							type="button"
-							class="h-9 whitespace-nowrap rounded-sm px-1 text-[11px] font-semibold {activeTab === tab
+							class="h-9 whitespace-nowrap rounded-sm px-1 text-[11px] font-semibold {activeTab ===
+							tab
 								? 'bg-teal-700 text-white'
-								: 'text-stone-700 hover:bg-white'}"
+								: 'text-stone-700 hover:bg-white dark:text-stone-200 dark:hover:bg-stone-700'}"
 							onclick={() => setTab(tab)}
 						>
 							{CATALOG_LABELS[tab]}
@@ -256,9 +327,11 @@
 			<div class="space-y-3 p-3">
 				{#if activeTab === 'upload'}
 					<label class="block">
-						<span class="mb-2 block text-sm font-semibold text-stone-700">Image file</span>
+						<span class="mb-2 block text-sm font-semibold text-stone-700 dark:text-stone-200"
+							>Image file</span
+						>
 						<input
-							class="block w-full cursor-pointer border border-stone-300 bg-white text-sm file:mr-3 file:border-0 file:bg-stone-900 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
+							class="block w-full cursor-pointer border border-stone-300 bg-white text-sm dark:border-stone-700 dark:bg-stone-800 file:mr-3 file:border-0 file:bg-stone-900 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white dark:file:bg-teal-700"
 							type="file"
 							accept="image/svg+xml,image/png,image/jpeg,image/webp"
 							onchange={onUpload}
@@ -267,15 +340,15 @@
 				{:else}
 					<label class="block">
 						<span
-							class="mb-2 flex items-center justify-between gap-3 text-sm font-semibold text-stone-700"
+							class="mb-2 flex items-center justify-between gap-3 text-sm font-semibold text-stone-700 dark:text-stone-200"
 						>
 							Search
-							<span class="font-mono text-xs font-normal text-stone-500">
+							<span class="font-mono text-xs font-normal text-stone-500 dark:text-stone-400">
 								{visibleAssets.length}/{matchedAssets.length}
 							</span>
 						</span>
 						<input
-							class="h-10 w-full border border-stone-300 bg-white px-3"
+							class="h-10 w-full border border-stone-300 bg-white px-3 dark:border-stone-700 dark:bg-stone-800"
 							placeholder="name or id"
 							bind:value={query}
 							oninput={() => (visibleLimit = 80)}
@@ -283,32 +356,38 @@
 					</label>
 				{/if}
 
-				<div class="h-[360px] overflow-auto border border-stone-300 sm:h-[500px]">
+				<div
+					class="h-[360px] overflow-auto border border-stone-300 dark:border-stone-700 sm:h-[500px]"
+				>
 					{#if visibleAssets.length === 0}
-						<p class="p-4 text-sm text-stone-600">No assets available.</p>
+						<p class="p-4 text-sm text-stone-600 dark:text-stone-400">No assets available.</p>
 					{:else}
 						{#each visibleAssets as asset (asset.id)}
 							<button
 								type="button"
-								class="grid w-full grid-cols-[44px_minmax(0,1fr)] gap-3 border-b border-stone-200 p-2 text-left hover:bg-teal-50 {activeAsset?.id ===
+								class="grid w-full grid-cols-[44px_minmax(0,1fr)] gap-3 border-b border-stone-200 p-2 text-left hover:bg-teal-50 dark:border-stone-700 {activeAsset?.id ===
 								asset.id
-									? 'bg-teal-100'
-									: 'bg-white'}"
+									? 'bg-teal-100 dark:bg-teal-950'
+									: 'bg-white dark:bg-stone-900'} dark:border-stone-700 dark:hover:bg-teal-950"
 								onclick={() => selectAsset(asset)}
 							>
 								<span
-									class="flex aspect-square items-center justify-center border border-stone-300 bg-white"
+									class="flex aspect-square items-center justify-center border border-stone-300 bg-white dark:border-stone-700 dark:bg-stone-800"
 								>
 									{#if asset.svg}
 										<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 										{@html asset.svg}
 									{:else}
-										<span class="text-xs font-semibold uppercase text-stone-500">img</span>
+										<span class="text-xs font-semibold uppercase text-stone-500 dark:text-stone-400"
+											>img</span
+										>
 									{/if}
 								</span>
 								<span class="min-w-0">
 									<span class="block truncate text-sm font-semibold">{asset.name}</span>
-									<span class="block truncate font-mono text-xs text-stone-500">{asset.id}</span>
+									<span class="block truncate font-mono text-xs text-stone-500 dark:text-stone-400"
+										>{asset.id}</span
+									>
 								</span>
 							</button>
 						{/each}
@@ -316,7 +395,7 @@
 							<div class="p-3">
 								<button
 									type="button"
-									class="h-10 w-full border border-stone-300 bg-white px-3 text-sm font-semibold hover:bg-stone-100"
+									class="h-10 w-full border border-stone-300 bg-white px-3 text-sm font-semibold hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:hover:bg-stone-700"
 									onclick={() => (visibleLimit += 80)}
 								>
 									Show more ({matchedAssets.length - visibleAssets.length})
@@ -328,7 +407,9 @@
 			</div>
 		</aside>
 
-		<section class="min-w-0 border border-stone-300 bg-[#101413] text-[#e8fff8] lg:min-h-[620px]">
+		<section
+			class="min-w-0 border border-stone-300 bg-[#101413] text-[#e8fff8] dark:border-stone-700 lg:min-h-[620px]"
+		>
 			<div
 				class="flex flex-wrap items-center justify-between gap-3 border-b border-teal-900 px-4 py-3"
 			>
@@ -351,8 +432,10 @@
 		</section>
 
 		<aside class="space-y-4 md:col-span-2 xl:col-span-1">
-			<section class="border border-stone-300 bg-white p-4">
-				<h2 class="mb-3 text-sm font-semibold uppercase tracking-[0.14em] text-stone-600">
+			<section class="border border-stone-300 bg-white p-4 dark:border-stone-700 dark:bg-stone-900">
+				<h2
+					class="mb-3 text-sm font-semibold uppercase tracking-[0.14em] text-stone-600 dark:text-stone-400"
+				>
 					Controls
 				</h2>
 				<div class="space-y-4">
@@ -411,7 +494,7 @@
 					<label class="block text-sm font-semibold">
 						<span class="mb-2 block">Fit</span>
 						<select
-							class="h-10 w-full border border-stone-300 bg-white px-3"
+							class="h-10 w-full border border-stone-300 bg-white px-3 dark:border-stone-700 dark:bg-stone-800"
 							value={options.fit}
 							onchange={(event) =>
 								(options = {
@@ -445,14 +528,16 @@
 				</div>
 			</section>
 
-			<section class="border border-stone-300 bg-white p-4">
-				<h2 class="mb-3 text-sm font-semibold uppercase tracking-[0.14em] text-stone-600">
+			<section class="border border-stone-300 bg-white p-4 dark:border-stone-700 dark:bg-stone-900">
+				<h2
+					class="mb-3 text-sm font-semibold uppercase tracking-[0.14em] text-stone-600 dark:text-stone-400"
+				>
 					Export
 				</h2>
 				<div class="grid gap-2">
 					<button
 						type="button"
-						class="h-10 bg-stone-900 px-3 text-sm font-semibold text-white disabled:opacity-40"
+						class="h-10 bg-stone-900 px-3 text-sm font-semibold text-white disabled:opacity-40 dark:bg-teal-700 dark:hover:bg-teal-600"
 						disabled={!result}
 						onclick={() => result && copyText(result.text, 'Text')}
 					>
@@ -460,7 +545,7 @@
 					</button>
 					<button
 						type="button"
-						class="h-10 border border-stone-300 px-3 text-sm font-semibold disabled:opacity-40"
+						class="h-10 border border-stone-300 px-3 text-sm font-semibold disabled:opacity-40 dark:border-stone-700 dark:hover:bg-stone-800"
 						disabled={!result}
 						onclick={downloadText}
 					>
@@ -468,7 +553,7 @@
 					</button>
 					<button
 						type="button"
-						class="h-10 border border-stone-300 px-3 text-sm font-semibold disabled:opacity-40"
+						class="h-10 border border-stone-300 px-3 text-sm font-semibold disabled:opacity-40 dark:border-stone-700 dark:hover:bg-stone-800"
 						disabled={!result}
 						onclick={() => copyText(asTemplateString(), 'Template')}
 					>
@@ -476,7 +561,7 @@
 					</button>
 					<button
 						type="button"
-						class="h-10 border border-stone-300 px-3 text-sm font-semibold disabled:opacity-40"
+						class="h-10 border border-stone-300 px-3 text-sm font-semibold disabled:opacity-40 dark:border-stone-700 dark:hover:bg-stone-800"
 						disabled={!result}
 						onclick={() => copyText(asJson(), 'JSON')}
 					>
