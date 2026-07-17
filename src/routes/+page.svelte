@@ -234,7 +234,7 @@
 	</section>
 
 	<section
-		class="mx-auto grid max-w-7xl gap-4 px-4 py-4 sm:px-6 lg:grid-cols-[360px_minmax(0,1fr)_320px]"
+		class="mx-auto grid max-w-7xl gap-4 px-4 py-4 sm:px-6 md:grid-cols-[minmax(280px,360px)_minmax(0,1fr)] xl:grid-cols-[minmax(280px,320px)_minmax(400px,1fr)_minmax(260px,300px)]"
 	>
 		<aside class="min-w-0 border border-stone-300 bg-white lg:min-h-[620px]">
 			<div class="border-b border-stone-300 p-3">
@@ -350,7 +350,7 @@
 				data-testid="braille-output">{result?.text ?? ''}</pre>
 		</section>
 
-		<aside class="space-y-4">
+		<aside class="space-y-4 md:col-span-2 xl:col-span-1">
 			<section class="border border-stone-300 bg-white p-4">
 				<h2 class="mb-3 text-sm font-semibold uppercase tracking-[0.14em] text-stone-600">
 					Controls
