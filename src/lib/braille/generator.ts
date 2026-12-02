@@ -9,7 +9,10 @@ export interface IconAsset {
 	licenseLabel?: string;
 }
 
+export type BrailleMode = 'alpha' | 'luminance';
+
 export interface BrailleOptions {
+	mode?: BrailleMode;
 	columns: number;
 	rows: number;
 	threshold: number;
@@ -30,6 +33,7 @@ export interface BrailleResult {
 }
 
 export const DEFAULT_BRAILLE_OPTIONS: BrailleOptions = {
+	mode: 'alpha',
 	columns: 40,
 	rows: 20,
 	threshold: 128,
@@ -99,8 +103,16 @@ export function canvasToBraille(
 				const py = by * 4 + y;
 				if (px >= width || py >= height) return false;
 
-				const alpha = imgData[(py * width + px) * 4 + 3];
-				const filled = alpha > options.threshold;
+				const offset = (py * width + px) * 4;
+				const alpha = imgData[offset + 3];
+				let intensity = alpha;
+				if (options.mode === 'luminance') {
+					const luminance =
+						0.2126 * imgData[offset] + 0.7152 * imgData[offset + 1] + 0.0722 * imgData[offset + 2];
+					// Measure darkness after compositing the pixel over white.
+					intensity = ((255 - luminance) * alpha) / 255;
+				}
+				const filled = intensity > options.threshold;
 				return options.invert ? !filled : filled;
 			};
 

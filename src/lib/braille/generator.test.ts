@@ -67,6 +67,19 @@ describe('canvasToBraille', () => {
 		);
 	});
 
+	it('uses pixel brightness and transparency for luminance mode', () => {
+		const data = new Uint8ClampedArray(2 * 4 * 4);
+		data.set([
+			0, 0, 0, 255, 255, 255, 255, 255, 0, 0, 0, 127, 0, 0, 0, 0, 255, 0, 0, 255, 0, 255, 0, 255
+		]);
+		const ctx = { getImageData: () => ({ data }) } as unknown as CanvasRenderingContext2D;
+
+		expect(canvasToBraille(ctx, 2, 4)).toBe('\u282d');
+		expect(canvasToBraille(ctx, 2, 4, { ...DEFAULT_BRAILLE_OPTIONS, mode: 'luminance' })).toBe(
+			'\u2805'
+		);
+	});
+
 	it('trims empty Braille rows and left indentation', () => {
 		const ctx = contextFromAlpha(6, 12, [[4, 4, 255]]);
 

@@ -40,6 +40,7 @@ This creates `src/lib/icons/generated/lucide-catalog.ts` from `node_modules/luci
 - Controls for:
   - Columns
   - Rows
+  - Conversion mode for uploads (brightness for raster images, transparency for SVGs by default)
   - Threshold
   - Invert colors
   - Fit (`contain` or `cover`)
@@ -83,9 +84,11 @@ http://localhost:5173/
 2. Search by name or ID.
 3. Select an icon from the list.
 4. Adjust columns, rows, threshold, invert, fit, padding, or trim whitespace.
-5. Copy or download the result from the Export section.
+5. Copy or download the result from the Export section once the preview is ready.
 
-The search runs across the entire catalog. The visual list displays results in chunks to prevent rendering thousands of SVGs at once.
+Brightness mode turns dark pixels into dots and treats transparent areas as white. Use Transparency mode to preserve the silhouette of an icon.
+
+Each catalog loads when its tab first opens and stays available for the session. Search runs across the entire active catalog. The visual list displays results in chunks to prevent rendering thousands of SVGs at once.
 
 ## Scripts
 

@@ -1,7 +1,4 @@
 import type { IconAsset, IconSource } from '$lib/braille/generator';
-import { getLucideIconAssets } from './lucide';
-import { getMdiIconAssets } from './mdi';
-import { getSimpleIconAssets } from './simple-icons';
 
 export type CatalogTab = Exclude<IconSource, 'upload'>;
 
@@ -12,10 +9,15 @@ export const CATALOG_LABELS: Record<IconSource, string> = {
 	upload: 'Upload'
 };
 
-export function getCatalogAssets(source: CatalogTab): IconAsset[] {
-	if (source === 'simple-icons') return getSimpleIconAssets();
-	if (source === 'mdi') return getMdiIconAssets();
-	return getLucideIconAssets();
+export async function getCatalogAssets(source: CatalogTab): Promise<IconAsset[]> {
+	switch (source) {
+		case 'simple-icons':
+			return (await import('./simple-icons')).getSimpleIconAssets();
+		case 'mdi':
+			return (await import('./mdi')).getMdiIconAssets();
+		case 'lucide':
+			return (await import('./lucide')).getLucideIconAssets();
+	}
 }
 
 export function filterAssets(assets: IconAsset[], query: string): IconAsset[] {

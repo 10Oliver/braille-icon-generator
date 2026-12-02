@@ -4,6 +4,7 @@
 		DEFAULT_BRAILLE_OPTIONS,
 		createUploadedIconAsset,
 		generateBraille,
+		type BrailleMode,
 		type BrailleOptions,
 		type BrailleResult,
 		type IconAsset,
@@ -12,7 +13,6 @@
 	import { CATALOG_LABELS, filterAssets, getCatalogAssets, type CatalogTab } from '$lib/icons';
 
 	const tabs: IconSource[] = ['simple-icons', 'lucide', 'mdi', 'upload'];
-	const catalogTabs: CatalogTab[] = ['simple-icons', 'lucide', 'mdi'];
 
 	let activeTab = $state<IconSource>('simple-icons');
 	let query = $state('');
@@ -20,7 +20,9 @@
 	let uploadedAsset = $state<IconAsset | null>(null);
 	let visibleLimit = $state(80);
 	let options = $state<BrailleOptions>({ ...DEFAULT_BRAILLE_OPTIONS });
-	let result = $state<BrailleResult | null>(null);
+	let uploadMode = $state<BrailleMode>('alpha');
+	type RenderRequest = { asset: IconAsset; options: BrailleOptions };
+	let completed = $state.raw<{ request: RenderRequest; result: BrailleResult } | null>(null);
 	let busy = $state(false);
 	type Toast = { message: string; type: 'success' | 'error' };
 	let toast = $state<Toast | null>(null);
@@ -28,29 +30,38 @@
 	let theme = $state<'light' | 'dark'>('light');
 	let themeWasSelected = false;
 
-	const catalogs = Object.fromEntries(
-		catalogTabs.map((source) => [source, getCatalogAssets(source)])
-	) as Record<CatalogTab, IconAsset[]>;
-
+	type CatalogState = { status: 'loading' | 'error' } | { status: 'ready'; assets: IconAsset[] };
+	let catalogs = $state.raw<Partial<Record<CatalogTab, CatalogState>>>({});
+	let currentCatalog = $derived(activeTab === 'upload' ? undefined : catalogs[activeTab]);
 	let currentAssets = $derived(
-		activeTab === 'upload' ? (uploadedAsset ? [uploadedAsset] : []) : catalogs[activeTab]
+		activeTab === 'upload'
+			? uploadedAsset
+				? [uploadedAsset]
+				: []
+			: currentCatalog?.status === 'ready'
+				? currentCatalog.assets
+				: []
 	);
 	let matchedAssets = $derived(filterAssets(currentAssets, query));
 	let visibleAssets = $derived(matchedAssets.slice(0, visibleLimit));
 	let activeAsset = $derived(selectedAsset ?? visibleAssets[0] ?? null);
+	let request: RenderRequest | null = $derived.by(() => {
+		if (!activeAsset) return null;
+		const mode = activeAsset.source === 'upload' ? uploadMode : 'alpha';
+		return { asset: activeAsset, options: { ...options, mode } };
+	});
+	let result = $derived(completed?.request === request ? completed?.result : null);
 
 	$effect(() => {
-		const next = activeAsset;
-		if (!next) {
-			result = null;
-			return;
-		}
+		const next = request;
+		completed = null;
+		busy = next !== null;
+		if (!next) return;
 
 		let cancelled = false;
-		busy = true;
-		generateBraille(next, options)
+		generateBraille(next.asset, next.options)
 			.then((nextResult) => {
-				if (!cancelled) result = nextResult;
+				if (!cancelled) completed = { request: next, result: nextResult };
 			})
 			.catch((cause: unknown) => {
 				if (!cancelled) {
@@ -58,7 +69,6 @@
 						cause instanceof Error ? cause.message : 'Could not generate Braille output.',
 						'error'
 					);
-					result = null;
 				}
 			})
 			.finally(() => {
@@ -70,11 +80,25 @@
 		};
 	});
 
+	async function loadCatalog(source: CatalogTab) {
+		const status = catalogs[source]?.status;
+		if (status === 'loading' || status === 'ready') return;
+
+		catalogs = { ...catalogs, [source]: { status: 'loading' } };
+		try {
+			const assets = await getCatalogAssets(source);
+			catalogs = { ...catalogs, [source]: { status: 'ready', assets } };
+		} catch {
+			catalogs = { ...catalogs, [source]: { status: 'error' } };
+		}
+	}
+
 	function setTab(tab: IconSource) {
 		activeTab = tab;
 		query = '';
 		visibleLimit = 80;
 		selectedAsset = tab === 'upload' ? uploadedAsset : null;
+		if (tab !== 'upload') void loadCatalog(tab);
 	}
 
 	function applyTheme(nextTheme: 'light' | 'dark') {
@@ -112,6 +136,8 @@
 		const file = input.files?.[0];
 		if (!file) return;
 
+		const isSvg = file.type === 'image/svg+xml' || /\.svg$/i.test(file.name);
+		uploadMode = isSvg ? 'alpha' : 'luminance';
 		uploadedAsset = createUploadedIconAsset(file);
 		activeTab = 'upload';
 		selectedAsset = uploadedAsset;
@@ -186,6 +212,8 @@
 	});
 
 	onMount(() => {
+		if (activeTab !== 'upload') void loadCatalog(activeTab);
+
 		if (themeWasSelected) return;
 
 		const savedTheme = localStorage.getItem('theme');
@@ -359,7 +387,20 @@
 				<div
 					class="h-[360px] overflow-auto border border-stone-300 dark:border-stone-700 sm:h-[500px]"
 				>
-					{#if visibleAssets.length === 0}
+					{#if activeTab !== 'upload' && (!currentCatalog || currentCatalog.status === 'loading')}
+						<p role="status" class="p-4 text-sm text-stone-600 dark:text-stone-400">
+							Loading catalog…
+						</p>
+					{:else if currentCatalog?.status === 'error' && activeTab !== 'upload'}
+						<div class="space-y-2 p-4 text-sm">
+							<p role="alert">Could not load the catalog.</p>
+							<button
+								type="button"
+								class="font-semibold underline"
+								onclick={() => setTab(activeTab)}>Retry</button
+							>
+						</div>
+					{:else if visibleAssets.length === 0}
 						<p class="p-4 text-sm text-stone-600 dark:text-stone-400">No assets available.</p>
 					{:else}
 						{#each visibleAssets as asset (asset.id)}
@@ -465,6 +506,19 @@
 							oninput={(event) => updateNumberOption('rows', event.currentTarget.value)}
 						/>
 					</label>
+					{#if activeTab === 'upload'}
+						<label class="block text-sm font-semibold">
+							<span class="mb-2 block">Conversion mode</span>
+							<select
+								class="h-10 w-full border border-stone-300 bg-white px-3 dark:border-stone-700 dark:bg-stone-800"
+								bind:value={uploadMode}
+								disabled={!uploadedAsset}
+							>
+								<option value="alpha">Transparency</option>
+								<option value="luminance">Brightness (dark details)</option>
+							</select>
+						</label>
+					{/if}
 					<label class="block">
 						<span class="mb-1 flex justify-between text-sm font-semibold">
 							Threshold <span class="font-mono">{options.threshold}</span>
@@ -538,7 +592,7 @@
 					<button
 						type="button"
 						class="h-10 bg-stone-900 px-3 text-sm font-semibold text-white disabled:opacity-40 dark:bg-teal-700 dark:hover:bg-teal-600"
-						disabled={!result}
+						disabled={busy || !result}
 						onclick={() => result && copyText(result.text, 'Text')}
 					>
 						Copy text
@@ -546,7 +600,7 @@
 					<button
 						type="button"
 						class="h-10 border border-stone-300 px-3 text-sm font-semibold disabled:opacity-40 dark:border-stone-700 dark:hover:bg-stone-800"
-						disabled={!result}
+						disabled={busy || !result}
 						onclick={downloadText}
 					>
 						Download .txt
@@ -554,7 +608,7 @@
 					<button
 						type="button"
 						class="h-10 border border-stone-300 px-3 text-sm font-semibold disabled:opacity-40 dark:border-stone-700 dark:hover:bg-stone-800"
-						disabled={!result}
+						disabled={busy || !result}
 						onclick={() => copyText(asTemplateString(), 'Template')}
 					>
 						Copy TS string
@@ -562,7 +616,7 @@
 					<button
 						type="button"
 						class="h-10 border border-stone-300 px-3 text-sm font-semibold disabled:opacity-40 dark:border-stone-700 dark:hover:bg-stone-800"
-						disabled={!result}
+						disabled={busy || !result}
 						onclick={() => copyText(asJson(), 'JSON')}
 					>
 						Copy JSON

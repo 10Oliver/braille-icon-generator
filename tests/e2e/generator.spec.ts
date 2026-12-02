@@ -66,3 +66,59 @@ test('confirms copied exports with a toast', async ({ page, context }) => {
 	await expect(page.getByTestId('toast')).toContainText('Text copied');
 	await expect(page.getByRole('status')).toContainText('Text copied');
 });
+
+test('uses brightness for raster uploads and blocks exports until the preview updates', async ({
+	page
+}) => {
+	await page.goto('/');
+	const output = page.getByTestId('braille-output');
+	const copy = page.getByRole('button', { name: 'Copy text' });
+	const download = page.getByRole('button', { name: 'Download .txt' });
+	await expect(copy).toBeEnabled();
+
+	await page.getByRole('button', { name: 'Upload' }).click();
+	await expect(copy).toBeDisabled();
+	await expect(output).toBeEmpty();
+
+	const jpeg = await page.evaluate(() => {
+		const canvas = document.createElement('canvas');
+		canvas.width = canvas.height = 80;
+		const ctx = canvas.getContext('2d')!;
+		ctx.fillStyle = 'white';
+		ctx.fillRect(0, 0, 80, 80);
+		ctx.fillStyle = 'black';
+		ctx.fillRect(0, 0, 40, 80);
+		return canvas.toDataURL('image/jpeg').split(',')[1];
+	});
+	await page.locator('input[type="file"]').setInputFiles({
+		name: 'contrast.jpg',
+		mimeType: 'image/jpeg',
+		buffer: Buffer.from(jpeg, 'base64')
+	});
+	const mode = page.getByLabel('Conversion mode');
+	await expect(mode).toHaveValue('luminance');
+	await expect
+		.poll(async () => (await output.textContent())?.split('\n')[0])
+		.toBe('⣿'.repeat(20) + ' '.repeat(20));
+
+	await page.evaluate(() => {
+		const descriptor = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src')!;
+		Object.defineProperty(HTMLImageElement.prototype, 'src', {
+			...descriptor,
+			set(value: string) {
+				document.addEventListener('resume-image', () => descriptor.set!.call(this, value), {
+					once: true
+				});
+			}
+		});
+	});
+	await mode.selectOption('alpha');
+	await expect(copy).toBeDisabled();
+	await expect(download).toBeDisabled();
+	await expect(output).toBeEmpty();
+
+	await page.evaluate(() => document.dispatchEvent(new Event('resume-image')));
+	await expect.poll(async () => (await output.textContent())?.split('\n')[0]).toBe('⣿'.repeat(40));
+	await expect(copy).toBeEnabled();
+	await expect(download).toBeEnabled();
+});
