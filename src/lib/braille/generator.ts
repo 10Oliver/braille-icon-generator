@@ -6,6 +6,8 @@ export interface IconAsset {
 	name: string;
 	svg?: string;
 	file?: File;
+	origin?: 'file' | 'clipboard' | 'drop';
+	mimeType?: string;
 	licenseLabel?: string;
 }
 
@@ -159,12 +161,17 @@ export function createMdiSvg(path: string, title = 'icon'): string {
 	return `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeHtml(title)}" viewBox="0 0 24 24"><path fill="black" d="${path}"/></svg>`;
 }
 
-export function createUploadedIconAsset(file: File): IconAsset {
+export function createUploadedIconAsset(
+	file: File,
+	origin: IconAsset['origin'] = 'file'
+): IconAsset {
 	return {
 		id: `upload:${file.name}`,
 		source: 'upload',
 		name: file.name,
-		file
+		file,
+		origin,
+		mimeType: file.type || undefined
 	};
 }
 

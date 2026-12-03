@@ -13,6 +13,8 @@
 		BlinkMacSystemFont,
 		'Segoe UI',
 		sans-serif;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
 }
 
 :root[data-theme='dark'] {
@@ -38,4 +40,83 @@ select:focus-visible,
 textarea:focus-visible {
 	outline: 2px solid #0f766e;
 	outline-offset: 2px;
+}
+
+/* Modern range slider styling */
+input[type='range'].braille-range {
+	-webkit-appearance: none;
+	appearance: none;
+	height: 6px;
+	border-radius: 9999px;
+	background: #e7e5e4;
+	cursor: pointer;
+}
+
+:root[data-theme='dark'] input[type='range'].braille-range {
+	background: #292524;
+}
+
+input[type='range'].braille-range::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	appearance: none;
+	width: 16px;
+	height: 16px;
+	border-radius: 9999px;
+	background: #0f766e;
+	border: 2px solid #ffffff;
+	box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+	transition:
+		transform 120ms ease,
+		background-color 120ms ease;
+}
+
+:root[data-theme='dark'] input[type='range'].braille-range::-webkit-slider-thumb {
+	background: #14b8a6;
+	border-color: #1c1917;
+}
+
+input[type='range'].braille-range:hover::-webkit-slider-thumb {
+	transform: scale(1.1);
+}
+
+input[type='range'].braille-range::-moz-range-thumb {
+	width: 16px;
+	height: 16px;
+	border-radius: 9999px;
+	background: #0f766e;
+	border: 2px solid #ffffff;
+	box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+	transition:
+		transform 120ms ease,
+		background-color 120ms ease;
+}
+
+:root[data-theme='dark'] input[type='range'].braille-range::-moz-range-thumb {
+	background: #14b8a6;
+	border-color: #1c1917;
+}
+
+/* Subtle checkerboard for transparent image previews */
+.checkerboard-bg {
+	background-color: #fafaf9;
+	background-image:
+		linear-gradient(45deg, #e7e5e4 25%, transparent 25%),
+		linear-gradient(-45deg, #e7e5e4 25%, transparent 25%),
+		linear-gradient(45deg, transparent 75%, #e7e5e4 75%),
+		linear-gradient(-45deg, transparent 75%, #e7e5e4 75%);
+	background-size: 12px 12px;
+	background-position:
+		0 0,
+		0 6px,
+		6px -6px,
+		-6px 0;
+}
+
+:root[data-theme='dark'] .checkerboard-bg {
+	background-color: #1c1917;
+	background-image:
+		linear-gradient(45deg, #292524 25%, transparent 25%),
+		linear-gradient(-45deg, #292524 25%, transparent 25%),
+		linear-gradient(45deg, transparent 75%, #292524 75%),
+		linear-gradient(-45deg, transparent 75%, #292524 75%);
 }
