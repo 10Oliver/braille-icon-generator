@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { base } from '$app/paths';
 	import { onDestroy, onMount } from 'svelte';
 	import {
 		DEFAULT_BRAILLE_OPTIONS,
@@ -263,7 +264,8 @@
 		<div
 			class="mx-auto flex w-full max-w-[112rem] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-6"
 		>
-			<div class="min-w-0">
+			<div class="flex min-w-0 items-center gap-3">
+				<img src="{base}/icon-512.png" alt="" class="h-10 w-10 shrink-0 rounded-xl" />
 				<h1
 					class="text-2xl font-semibold tracking-normal text-stone-950 dark:text-stone-50 sm:text-3xl"
 				>
